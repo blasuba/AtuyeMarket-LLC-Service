@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Atuye Market | Live Admin Feed</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            text-align: center;
+            background-color: #f0f2f5;
+            padding: 40px;
+            margin: 0;
+        }
+        .container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            display: inline-block;
+            padding: 40px;
+            min-width: 450px;
+        }
+        h1 { color: #1a73e8; margin-bottom: 5px; }
+        p { color: #5f6368; margin-bottom: 30px; }
+
+        /* Price Display Styling */
+        #price-display {
+            font-size: 72px;
+            font-weight: 800;
+            margin: 20px 0;
+            color: #bdc3c7;
+            transition: all 0.3s ease;
+        }
+
+        /* Control Button */
+        #toggle-btn {
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            background-color: #1a73e8;
+            color: white;
+            border: none;
+            font-size: 16px;
+            font-weight: 600;
+            transition: background 0.2s;
+            margin-bottom: 20px;
+        }
+        #toggle-btn:hover { opacity: 0.9; }
+
+        /* History Table Styling */
+        table {
+            width: 100%;
+            margin-top: 20px;
+            border-collapse: collapse;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        th {
+            background-color: #f8f9fa;
+            color: #70757a;
+            padding: 15px;
+            text-transform: uppercase;
+            font-size: 12px;
+            letter-spacing: 1px;
+            border-bottom: 2px solid #eee;
+        }
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #f1f1f1;
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+        }
+        .up { color: #2ecc71; }
+        .down { color: #e74c3c; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Atuye Market Live</h1>
+    <p>Real-time data via Spring Boot WebSocket</p>
+
+    <button id="toggle-btn" onclick="toggleFeed()">Pause Feed</button>
+
+    <div id="price-display">Connecting...</div>
+
+    <table>
+        <thead>
+        <tr>
+            <th>Time</th>
+            <th>Symbol</th>
+            <th>Price</th>
+            <th>Trend</th>
+        </tr>
+        </thead>
+        <tbody id="price-history">
+        </tbody>
+    </table>
+</div>
+
+<script>
+    // --- Configuration ---
+    const socket = new SockJS('/ws');
+    const stompClient = Stomp.over(socket);
+
+    let lastPrice = 0;
+    let isPaused = false;
+
+    // --- Pause/Resume Function ---
+    function toggleFeed() {
+        isPaused = !isPaused;
+        const btn = document.getElementById('toggle-btn');
+
+        if (isPaused) {
+            btn.innerHTML = "Resume Feed";
+            btn.style.backgroundColor = "#2ecc71"; // Green for Resume
+        } else {
+            btn.innerHTML = "Pause Feed";
+            btn.style.backgroundColor = "#1a73e8"; // Blue for Pause
+        }
+    }
+
+    // --- WebSocket Connection ---
+    stompClient.connect({}, function (frame) {
+        console.log('Connected: ' + frame);
+        document.getElementById('price-display').innerHTML = "Waiting...";
+
+        // Subscribe to the /topic/prices channel
+        stompClient.subscribe('/topic/prices', function (message) {
+
+            // 1. If user clicked "Pause", we exit this function early
+            if (isPaused) return;
+
+            const data = JSON.parse(message.body);
+            const display = document.getElementById('price-display');
+            const historyBody = document.getElementById('price-history');
+            const currentPrice = parseFloat(data.price);
+            const time = new Date().toLocaleTimeString();
+
+            // 2. Logic for Color and Trend Symbol
+            let trendSymbol = "";
+            let colorClass = "";
+            let hexColor = "#bdc3c7";
+
+            if (lastPrice > 0) {
+                if (currentPrice > lastPrice) {
+                    trendSymbol = "▲";
+                    colorClass = "up";
+                    hexColor = "#2ecc71";
+                } else {
+                    trendSymbol = "▼";
+                    colorClass = "down";
+                    hexColor = "#e74c3c";
+                }
+            }
+
+            // 3. Update the Big Number
+            display.style.color = hexColor;
+            display.innerHTML = data.symbol + ": $" + currentPrice.toFixed(2);
+
+            // 4. Create and Insert New Table Row
+            const rowHTML = `
+                    <tr class="${colorClass}">
+                        <td>${time}</td>
+                        <td>${data.symbol}</td>
+                        <td>$${currentPrice.toFixed(2)}</td>
+                        <td>${trendSymbol}</td>
+                    </tr>`;
+
+            historyBody.insertAdjacentHTML('afterbegin', rowHTML);
+
+            // 5. Limit History to 10 Rows
+            if (historyBody.rows.length > 10) {
+                historyBody.deleteRow(10);
+            }
+
+            // 6. Update Memory
+            lastPrice = currentPrice;
+        });
+
+    }, function (error) {
+        console.error('Error: ' + error);
+        const display = document.getElementById('price-display');
+        display.innerHTML = "Offline";
+        display.style.color = "#e74c3c";
+    });
+</script>
+</body>
+</html>

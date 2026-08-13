@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8" />
+    <title>Admin Dashboard</title>
+</head>
+<body>
+<h1>Admin Dashboard</h1>
+<div>
+    <a th:href="@{/admin/companies}">Manage Companies</a>
+    <a th:href="@{/admin/logout}">Logout</a>
+</div>
+<h2>Companies</h2>
+<table border="1">
+    <thead>
+    <tr><th>ID</th><th>Name</th><th>Ticker</th><th>Active</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+    <tr th:each="c : ${companies}">
+        <td th:text="${c.id}"></td>
+        <td th:text="${c.name}"></td>
+        <td th:text="${c.ticker}"></td>
+        <td th:text="${c.active}"></td>
+        <td>
+            <a th:href="@{'/admin/companies/' + ${c.id} + '/edit'}">Edit</a>
+        </td>
+    </tr>
+    </tbody>
+</table>
+</body>
+</html>
